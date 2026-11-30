@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arsip Dokumen Terproteksi</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background-color: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* --- HALAMAN LOGIN --- */
+    #login-screen {
+      display: flex;
+      height: 100vh;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .login-box {
+      background: #1e293b;
+      padding: 36px 32px;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 360px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+      border: 1px solid #334155;
+      text-align: center;
+    }
+    .lock-icon { font-size: 36px; margin-bottom: 10px; }
+    .login-box h2 { margin: 0 0 8px 0; font-size: 20px; }
+    .login-box p { font-size: 13px; color: #94a3b8; margin: 0 0 20px 0; }
+    .login-box input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: white;
+      font-size: 15px;
+      text-align: center;
+      letter-spacing: 1px;
+    }
+    .login-box input:focus { outline: none; border-color: #3b82f6; }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    .btn:hover { background: #1d4ed8; }
+
+    /* --- TAMPILAN FILE MANAGER --- */
+    #file-manager {
+      display: none;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 30px 20px;
+    }
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-secondary {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #475569;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #334155; color: white; }
+
+    /* --- BAR NAVIGASI PATH / SUBFOLDER --- */
+    .path-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 10px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .path-text {
+      font-family: monospace;
+      font-size: 13px;
+      color: #38bdf8;
+      word-break: break-all;
+    }
+
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .file-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 18px;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .file-card:hover {
+      transform: translateY(-3px);
+      border-color: #3b82f6;
+      background: #263349;
+    }
+    .folder-card {
+      border-left: 4px solid #f59e0b;
+    }
+    .folder-card:hover {
+      border-color: #f59e0b;
+    }
+    .file-icon { font-size: 32px; }
+    .file-name { font-weight: 600; font-size: 15px; word-break: break-word; }
+    .file-meta { font-size: 12px; color: #94a3b8; }
+
+    /* --- TAMPILAN PEMBACA DOKUMEN --- */
+    #doc-viewer-screen {
+      display: none;
+      min-height: 100vh;
+      background: #090d16;
+    }
+    .viewer-toolbar {
+      position: sticky;
+      top: 0;
+      background: #1e293b;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+      z-index: 100;
+    }
+    .btn-back {
+      background: #334155;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-back:hover { background: #475569; }
+    #viewer-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 12px;
+      transition: filter 0.08s ease;
+    }
+    canvas {
+      max-width: 100%;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      border-radius: 4px;
+    }
+
+    /* Kertas simulasi untuk tampilan DOCX & DOCM */
+    .docx-paper {
+      background: #ffffff;
+      color: #0f172a;
+      width: 100%;
+      max-width: 800px;
+      min-height: 85vh;
+      padding: 40px 48px;
+      border-radius: 4px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      line-height: 1.6;
+      position: relative;
+      overflow-x: auto;
+    }
+    .docx-paper img { max-width: 100%; height: auto; }
+    .docx-paper table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    .docx-paper td, .docx-paper th { border: 1px solid #cbd5e1; padding: 8px; }
+    .docx-watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-35deg);
+      font-size: 28px;
+      font-weight: bold;
+      color: rgba(239, 68, 68, 0.14);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 50;
+    }
+
+    /* --- EFEK BLUR & OVERLAY PERINGATAN ANTI-SS --- */
+    .security-blur {
+      filter: blur(30px) brightness(0.1) !important;
+      opacity: 0.05 !important;
+      pointer-events: none !important;
+    }
+    #security-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.96);
+      z-index: 9999;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .alert-box {
+      max-width: 440px;
+      background: #1e293b;
+      border: 2px solid #ef4444;
+      padding: 28px;
+      border-radius: 12px;
+    }
+    .alert-box h2 { color: #ef4444; margin-top: 0; }
+    .alert-log {
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #fca5a5;
+      margin: 14px 0;
+      font-family: monospace;
+    }
+
+    @media print {
+      body { display: none !important; }
+    }
+  </style>
+</head>
+<body oncontextmenu="return false;" ondragstart="return false;">
+
+  <!-- 1. LAYAR LOGIN -->
+  <div id="login-screen">
+    <div class="login-box">
+      <div class="lock-icon">🔒</div>
+      <h2>Arsip Terbatas</h2>
+      <p>Masukkan password akses untuk membuka direktori dokumen.</p>
+      <form onsubmit="prosesLogin(event)">
+        <input type="password" id="access-pass" placeholder="Masukkan password" required autofocus>
+        <button type="submit" class="btn">Masuk</button>
+      </form>
+      <p id="login-error" style="color: #ef4444; font-size: 13px; margin-top: 12px; display: none;">Password salah. Silakan coba lagi.</p>
+    </div>
+  </div>
+
+  <!-- 2. LAYAR FILE MANAGER -->
+  <div id="file-manager">
+    <div class="header-bar">
+      <div>
+        <h2 style="margin: 0; font-size: 20px;">📁 Direktori Arsip Terproteksi</h2>
+        <span style="font-size: 13px; color: #94a3b8;">Mendukung Sub-Folder, PDF, DOCX, & DOCM</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn-secondary" onclick="muatIsiFolder(pathSaatIni)">🔄 Refresh</button>
+        <button class="btn-secondary" onclick="keluarSesi()">🔒 Kunci Kembali</button>
+      </div>
+    </div>
+
+    <!-- BAR LOKASI FOLDER & TOMBOL NAIK FOLDER -->
+    <div class="path-bar">
+      <div class="path-text" id="breadcrumb-path">📂 dokumen</div>
+      <button class="btn-secondary" id="btn-folder-up" style="display: none;" onclick="naikKeFolderInduk()">⬆️ Kembali ke Folder Induk</button>
+    </div>
+
+    <div class="file-grid" id="file-list-container"></div>
+  </div>
+
+  <!-- 3. LAYAR PEMBACA DOKUMEN -->
+  <div id="doc-viewer-screen">
+    <div class="viewer-toolbar">
+      <button class="btn-back" onclick="tutupDokumen()">← Kembali</button>
+      <span id="current-doc-title" style="font-weight: 600; font-size: 14px;">Nama Dokumen</span>
+      <span style="font-size: 12px; color: #38bdf8;">🛡️ Layar Terkunci</span>
+    </div>
+    <div id="viewer-content"></div>
+  </div>
+
+  <!-- 4. OVERLAY PERINGATAN DETEKSI KELUAR / SS -->
+  <div id="security-overlay">
+    <div class="alert-box">
+      <h2>⚠️ Tampilan Dikunci!</h2>
+      <p style="font-size: 14px; line-height: 1.5; color: #cbd5e1;">
+        Terdeteksi perpindahan jendela, keluar aplikasi, atau percobaan tangkapan layar (<i>screenshot</i>).
+      </p>
+      <div class="alert-log" id="violation-detail">Alasan: Kehilangan fokus layar</div>
+      <button class="btn" style="background: #ef4444;" onclick="lanjutBaca()">Lanjutkan Membaca</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PENGATURAN REPOSITORY GITHUB (WAJIB DIISI SESUAI AKUN ANDA)
+    // =========================================================================
+    const GITHUB_USERNAME = "fanr01"; // Contoh: "budisantoso"
+    const GITHUB_REPO     = "leaks";       // Contoh: "arsip-pdf"
+    const FOLDER_UTAMA    = "dokumen";              // Nama folder root
+
+    // Password: "pas2026"
+    const KUNCI_AKSES     = "cGFzMjAyNg==";
+    // =========================================================================
+
+    let pathSaatIni = FOLDER_UTAMA;
+    let sedangMembaca = false;
+    let jumlahPelanggaran = 0;
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (sessionStorage.getItem('arsip_unlocked') === KUNCI_AKSES) {
+        tampilkanFileManager();
+      }
+    });
+
+    function prosesLogin(e) {
+      e.preventDefault();
+      const inputPass = document.getElementById('access-pass').value.trim();
+
+      if (btoa(inputPass) === KUNCI_AKSES) {
+        sessionStorage.setItem('arsip_unlocked', KUNCI_AKSES);
+        document.getElementById('login-error').style.display = 'none';
+        tampilkanFileManager();
+      } else {
+        document.getElementById('login-error').style.display = 'block';
+        document.getElementById('access-pass').value = '';
+      }
+    }
+
+    function tampilkanFileManager() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('file-manager').style.display = 'block';
+      muatIsiFolder(FOLDER_UTAMA);
+    }
+
+    function keluarSesi() {
+      sessionStorage.removeItem('arsip_unlocked');
+      location.reload();
+    }
+
+    function formatUkuran(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function naikKeFolderInduk() {
+      if (pathSaatIni === FOLDER_UTAMA) return;
+      const bagian = pathSaatIni.split('/');
+      bagian.pop();
+      const folderInduk = bagian.join('/') || FOLDER_UTAMA;
+      muatIsiFolder(folderInduk);
+    }
+
+    // =========================================================================
+    // 2. PINDAI OTOMATIS SUB-FOLDER & FILE (.PDF, .DOCX, .DOCM)
+    // =========================================================================
+    async function muatIsiFolder(targetPath) {
+      pathSaatIni = targetPath;
+      document.getElementById('breadcrumb-path').innerText = `📂 ${pathSaatIni.replace(/\//g, ' / ')}`;
+      document.getElementById('btn-folder-up').style.display = (pathSaatIni !== FOLDER_UTAMA) ? 'inline-block' : 'none';
+
+      const grid = document.getElementById('file-list-container');
+      grid.innerHTML = "<p style='color:#94a3b8; grid-column: 1/-1;'>Memindai isi direktori...</p>";
+
+      if (GITHUB_USERNAME === "USERNAME_GITHUB_ANDA" || GITHUB_REPO === "NAMA_REPO_ANDA") {
+        grid.innerHTML = "<p style='color:#f59e0b; grid-column: 1/-1;'>⚠️ Harap isi <b>GITHUB_USERNAME</b> dan <b>GITHUB_REPO</b> terlebih dahulu di dalam kode index.html.</p>";
+        return;
+      }
+
+      // Encode setiap segmen path agar nama folder dengan spasi tetap terbaca
+      const encodedPath = targetPath.split('/').map(encodeURIComponent).join('/');
+      const apiUrl = `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${encodedPath}`;
+
+      try {
+        const response = await fetch(apiUrl);
+        if (!response.ok) {
+          throw new Error(`Direktori '${targetPath}' tidak ditemukan atau repository bersifat Private.`);
+        }
+
+        const data = await response.json();
+
+        // Pisahkan sub-folder (dir) dan dokumen yang didukung (file)
+        const daftarFolder = data.filter(item => item.type === 'dir');
+        const daftarDokumen = data.filter(item => {
+          const nama = item.name.toLowerCase();
+          return item.type === 'file' && (nama.endsWith('.pdf') || nama.endsWith('.docx') || nama.endsWith('.docm'));
+        });
+
+        if (daftarFolder.length === 0 && daftarDokumen.length === 0) {
+          grid.innerHTML = `<p style='color:#94a3b8; grid-column: 1/-1;'>Folder <b>${targetPath}</b> masih kosong.</p>`;
+          return;
+        }
+
+        grid.innerHTML = "";
+
+        // 1. Render Kartu Sub-Folder terlebih dahulu
+        daftarFolder.forEach((folder) => {
+          const card = document.createElement('div');
+          card.className = 'file-card folder-card';
+          card.innerHTML = `
+            <div class="file-icon">📁</div>
+            <div class="file-name">${folder.name}</div>
+            <div class="file-meta">Folder • Klik untuk membuka</div>
+          `;
+          card.onclick = () => muatIsiFolder(folder.path);
+          grid.appendChild(card);
+        });
+
+        // 2. Render Kartu File Dokumen
+        daftarDokumen.forEach((file) => {
+          const lower = file.name.toLowerCase();
+          const isWord = lower.endsWith('.docx') || lower.endsWith('.docm');
+          const labelTipe = lower.endsWith('.docm') ? 'Word Macro (DOCM)' : (lower.endsWith('.docx') ? 'Word (DOCX)' : 'PDF');
+
+          const card = document.createElement('div');
+          card.className = 'file-card';
+          card.innerHTML = `
+            <div class="file-icon">${isWord ? '📝' : '📄'}</div>
+            <div class="file-name">${file.name}</div>
+            <div class="file-meta">${formatUkuran(file.size)} • ${labelTipe}</div>
+          `;
+          card.onclick = () => bukaDokumen(file.name, file.download_url);
+          grid.appendChild(card);
+        });
+
+      } catch (error) {
+        grid.innerHTML = `<p style='color:#ef4444; grid-column: 1/-1;'>Gagal memuat direktori: ${error.message}</p>`;
+      }
+    }
+
+    // =========================================================================
+    // 3. RENDER DOKUMEN (PDF, DOCX, & DOCM)
+    // =========================================================================
+    async function bukaDokumen(namaFile, fileUrl) {
+      document.getElementById('file-manager').style.display = 'none';
+      document.getElementById('doc-viewer-screen').style.display = 'block';
+      document.getElementById('current-doc-title').innerText = namaFile;
+
+      const container = document.getElementById('viewer-content');
+      container.innerHTML = "<p style='color:#94a3b8;'>Memuat dokumen terproteksi...</p>";
+      sedangMembaca = true;
+
+      const lower = namaFile.toLowerCase();
+
+      if (lower.endsWith('.docx') || lower.endsWith('.docm')) {
+        try {
+          const res = await fetch(fileUrl);
+          if (!res.ok) throw new Error(`HTTP ${res.status} - Gagal mengambil file Word.`);
+
+          const arrayBuffer = await res.arrayBuffer();
+          const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
+          const waktu = new Date().toLocaleString('id-ID');
+
+          container.innerHTML = `
+            <div class="docx-paper">
+              <div class="docx-watermark">ARSIP TERPROTEKSI • ${waktu}</div>
+              ${result.value || "<p><i>Dokumen kosong atau tidak memiliki teks yang dapat dibaca.</i></p>"}
+            </div>
+          `;
+        } catch (err) {
+          container.innerHTML = `
+            <div style='color:#ef4444; max-width:500px; text-align:center; background:#1e293b; padding:20px; border-radius:10px;'>
+              <p><b>Gagal membuka file Word:</b> ${err.message}</p>
+            </div>
+          `;
+        }
+        return;
+      }
+
+      pdfjsLib.getDocument(fileUrl).promise.then(pdf => {
+        container.innerHTML = "";
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          pdf.getPage(pageNum).then(page => {
+            const scale = 1.5;
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            container.appendChild(canvas);
+
+            page.render({ canvasContext: ctx, viewport }).promise.then(() => {
+              const waktu = new Date().toLocaleString('id-ID');
+              const teksWatermark = `ARSIP TERPROTEKSI • ${waktu}`;
+
+              ctx.save();
+              ctx.font = "bold 20px sans-serif";
+              ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+              ctx.translate(canvas.width / 2, canvas.height / 2);
+              ctx.rotate(-Math.PI / 4);
+              ctx.textAlign = "center";
+              ctx.fillText(teksWatermark, 0, -60);
+              ctx.fillText(teksWatermark, 0, 60);
+              ctx.restore();
+            });
+          });
+        }
+      }).catch((err) => {
+        container.innerHTML = `<p style='color:#ef4444;'>Gagal merender dokumen PDF: ${err.message}</p>`;
+      });
+    }
+
+    function tutupDokumen() {
+      sedangMembaca = false;
+      document.getElementById('doc-viewer-screen').style.display = 'none';
+      document.getElementById('viewer-content').innerHTML = "";
+      document.getElementById('file-manager').style.display = 'block';
+    }
+
+    // =========================================================================
+    // 4. SENSOR DETEKSI KELUAR LAYAR & ANTI-SCREENSHOT
+    // =========================================================================
+    function kunciLayar(alasan) {
+      if (!sedangMembaca) return;
+
+      jumlahPelanggaran++;
+      const waktu = new Date().toLocaleTimeString('id-ID');
+      document.getElementById('viewer-content').classList.add('security-blur');
+      document.getElementById('security-overlay').style.display = 'flex';
+      document.getElementById('violation-detail').innerText =
+        `Pelanggaran #${jumlahPelanggaran} (${waktu}) | ${alasan}`;
+    }
+
+    function lanjutBaca() {
+      document.getElementById('viewer-content').classList.remove('security-blur');
+      document.getElementById('security-overlay').style.display = 'none';
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) kunciLayar("Keluar dari tab / berpindah aplikasi");
+    });
+
+    window.addEventListener('blur', () => {
+      kunciLayar("Layar kehilangan fokus (Snipping Tool / SS / Split Screen)");
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.key === 'PrintScreen') {
+        if (navigator.clipboard) navigator.clipboard.writeText('');
+        kunciLayar("Tombol PrintScreen ditekan");
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u', 'c'].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        kunciLayar(`Shortcut terlarang (Ctrl+${e.key.toUpperCase()})`);
+      }
+      if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(e.key.toLowerCase()))) {
+        e.preventDefault();
+        kunciLayar("Percobaan membuka Developer Tools");
+      }
+    });
+  </script>
+</body>
+</html>
